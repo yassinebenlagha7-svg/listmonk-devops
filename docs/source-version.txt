@@ -1,0 +1,5 @@
+Project: Listmonk Cloud-Native
+Repository: https://github.com/knadh/listmonk.git
+Version: v6.2.0
+Commit: ef0a75872463f10a4848af6c547d1c057405453a
+Acquisition date: 2026-12-07
