@@ -1,3 +1,19 @@
+# Media uploads (upload.provider = filesystem, path "uploads" -> /listmonk/uploads).
+# Without this volume every upload is lost when the pod restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: listmonk-uploads
+  namespace: listmonk-prod
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard-rwo
+  resources:
+    requests:
+      storage: 2Gi
+
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,13 +33,15 @@ spec:
     spec:
       automountServiceAccountToken: false
 
-      # Initialize database tables before starting Listmonk
+      # Create the schema on first start (idempotent), then apply any migrations
+      # a newer image brings.
       initContainers:
         - name: listmonk-install
           image: yassinebl7/listmonk:v1
           imagePullPolicy: Always
-          command: ["./listmonk"]
-          args: ["--install", "--idempotent", "--yes", "--config", ""]
+          command: ["sh", "-c"]
+          args:
+            - ./listmonk --install --idempotent --yes --config "" && ./listmonk --upgrade --yes --config ""
 
           envFrom:
             - configMapRef:
@@ -74,6 +92,18 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
 
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 3
+
+          volumeMounts:
+            - name: uploads
+              mountPath: /listmonk/uploads
+
           resources:
             requests:
               cpu: 100m
@@ -81,6 +111,11 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: listmonk-uploads
 
 ---
 apiVersion: v1

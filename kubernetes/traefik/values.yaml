@@ -4,6 +4,9 @@ deployment:
 service:
   spec:
     type: LoadBalancer
+    # Reserved regional static IP (gcloud compute addresses: listmonk-traefik-ip).
+    # All DNS A records point here; pinning it keeps the IP across reinstalls.
+    loadBalancerIP: 34.116.181.11
 
 ingressClass:
   enabled: true
