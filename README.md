@@ -5,6 +5,7 @@ A production-style deployment of [listmonk](https://github.com/knadh/listmonk) v
 | URL | Service | Protection |
 |---|---|---|
 | `https://yassinebl.tech/admin` | listmonk | listmonk login |
+| `https://listmonk.34-116-181-11.sslip.io/admin` | listmonk (fallback URL, works without our own DNS) | listmonk login |
 | `https://dbadmin.yassinebl.tech` | Adminer → PostgreSQL | basic auth + DB login + rate limit |
 | `https://portainer.yassinebl.tech` | Portainer CE | Portainer login + rate limit |
 | `https://traefik.yassinebl.tech/dashboard/` | Traefik dashboard | basic auth + rate limit |
@@ -54,6 +55,7 @@ kubernetes/manifests/                everything in ns listmonk-prod + routing/TL
   10-cluster-issuers.yaml            Let's Encrypt prod + staging
   11-certificates.yaml               one Certificate per public host
   12-ingress-public.yaml             public IngressRoutes
+  13-public-fallback-sslip.yaml      listmonk on <ip>.sslip.io (public DNS service, own certificate)
 kubernetes/traefik/values.yaml       Helm values (LoadBalancer, pinned IP)
 kubernetes/portainer/values.yaml     Helm values
 scripts/                             create-cluster, build-push, create-secrets, deploy,
@@ -97,6 +99,10 @@ Local access without DNS: run `kubectl -n traefik port-forward deploy/traefik 80
 | A certificate is stuck after a DNS fix | `kubectl -n <ns> delete challenge --all` (cert-manager retries immediately) |
 
 `backups/`, `.secrets/` and `.env` are git-ignored.
+
+## Root URL and the sslip.io fallback
+
+listmonk builds every public link (emails, unsubscribe, subscription forms) from *Settings → General → Root URL*. While `yassinebl.tech` has no A record, the root URL is set to the fallback `https://listmonk.34-116-181-11.sslip.io`. When the apex record resolves to the load balancer IP, run `scripts/deploy.sh`. It sets the root URL back to `https://<DOMAIN>`, which is the default. To keep the fallback, run `ROOT_URL=https://listmonk.34-116-181-11.sslip.io scripts/deploy.sh` instead.
 
 ## Troubleshooting
 
