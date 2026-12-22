@@ -2,7 +2,7 @@
 # Smoke-test the running stack: pods, volumes, certificates, then DNS + HTTPS
 # for every public host. Exits non-zero if any host is unreachable.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 set -a; source .env; set +a
 
 IP=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
