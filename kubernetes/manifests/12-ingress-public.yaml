@@ -1,0 +1,145 @@
+# Public routing through the Traefik LoadBalancer (34.116.181.11).
+#   web (:80)        -> permanent redirect to HTTPS (priority 1, so cert-manager's
+#                       /.well-known/acme-challenge/ solver routes always win)
+#   websecure (:443) -> the applications, with Let's Encrypt certificates
+# The *-local routes in 08-ingress-local.yaml are untouched (port-forward access).
+
+# ---------- Listmonk (yassinebl.tech) + Adminer (dbadmin.yassinebl.tech) ----------
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: listmonk-http-redirect
+  namespace: listmonk-prod
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`yassinebl.tech`) || Host(`dbadmin.yassinebl.tech`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: noop@internal
+          kind: TraefikService
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: listmonk-public
+  namespace: listmonk-prod
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`yassinebl.tech`)
+      kind: Rule
+      middlewares:
+        - name: security-headers
+      services:
+        - name: listmonk
+          port: 9000
+  tls:
+    secretName: listmonk-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: adminer-public
+  namespace: listmonk-prod
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`dbadmin.yassinebl.tech`)
+      kind: Rule
+      middlewares:
+        - name: admin-ratelimit
+        - name: adminer-auth
+        - name: security-headers
+      services:
+        - name: adminer
+          port: 8080
+  tls:
+    secretName: dbadmin-tls
+---
+# ---------- Portainer (portainer.yassinebl.tech) ----------
+# No basic auth here: Portainer's own API uses the Authorization header (JWT),
+# which an extra basic-auth layer would break. Portainer's login protects it.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: portainer-http-redirect
+  namespace: portainer
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`portainer.yassinebl.tech`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: noop@internal
+          kind: TraefikService
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: portainer-public
+  namespace: portainer
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`portainer.yassinebl.tech`)
+      kind: Rule
+      middlewares:
+        - name: admin-ratelimit
+        - name: security-headers
+      services:
+        - name: portainer
+          port: 9000
+  tls:
+    secretName: portainer-tls
+---
+# ---------- Traefik dashboard (traefik.yassinebl.tech) ----------
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-http-redirect
+  namespace: traefik
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`traefik.yassinebl.tech`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: noop@internal
+          kind: TraefikService
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-dashboard-public
+  namespace: traefik
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`traefik.yassinebl.tech`) && (PathPrefix(`/dashboard`) || PathPrefix(`/api`))
+      kind: Rule
+      middlewares:
+        - name: admin-ratelimit
+        - name: dashboard-auth
+        - name: security-headers
+      services:
+        - name: api@internal
+          kind: TraefikService
+    - match: Host(`traefik.yassinebl.tech`) && Path(`/`)
+      kind: Rule
+      middlewares:
+        - name: dashboard-root-redirect
+      services:
+        - name: noop@internal
+          kind: TraefikService
+  tls:
+    secretName: traefik-dashboard-tls

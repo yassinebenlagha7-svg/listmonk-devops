@@ -1,0 +1,46 @@
+# Adminer web UI for managing the listmonk PostgreSQL database.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adminer
+  namespace: listmonk
+  labels: { app: adminer }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: adminer }
+  template:
+    metadata:
+      labels: { app: adminer }
+    spec:
+      containers:
+        - name: adminer
+          image: adminer:latest
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ADMINER_DEFAULT_SERVER
+              value: postgres.listmonk.svc.cluster.local
+            - name: ADMINER_DESIGN
+              value: pepa-linha-dark
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits:   { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adminer
+  namespace: listmonk
+  labels: { app: adminer }
+spec:
+  type: ClusterIP
+  selector: { app: adminer }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

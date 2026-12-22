@@ -1,0 +1,53 @@
+# One Let's Encrypt certificate per public host. Each TLS Secret lives in the
+# namespace of the IngressRoute that uses it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listmonk-tls
+  namespace: listmonk-prod
+spec:
+  secretName: listmonk-tls
+  dnsNames:
+    - yassinebl.tech
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dbadmin-tls
+  namespace: listmonk-prod
+spec:
+  secretName: dbadmin-tls
+  dnsNames:
+    - dbadmin.yassinebl.tech
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: portainer-tls
+  namespace: portainer
+spec:
+  secretName: portainer-tls
+  dnsNames:
+    - portainer.yassinebl.tech
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: traefik-dashboard-tls
+  namespace: traefik
+spec:
+  secretName: traefik-dashboard-tls
+  dnsNames:
+    - traefik.yassinebl.tech
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

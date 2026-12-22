@@ -12,3 +12,6 @@ kubeconfig
 .terraform/
 node_modules/
 source/
+.rendered/
+backups/
+.secrets/

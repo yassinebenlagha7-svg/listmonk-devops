@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listmonk
+  namespace: listmonk-prod
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: listmonk
+  template:
+    metadata:
+      labels:
+        app: listmonk
+    spec:
+      automountServiceAccountToken: false
+
+      # Initialize database tables before starting Listmonk
+      initContainers:
+        - name: listmonk-install
+          image: yassinebl7/listmonk:v1
+          imagePullPolicy: Always
+          command: ["./listmonk"]
+          args: ["--install", "--idempotent", "--yes", "--config", ""]
+
+          envFrom:
+            - configMapRef:
+                name: listmonk-config
+
+          env:
+            - name: LISTMONK_db__password
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: password
+
+            - name: LISTMONK_ADMIN_USER
+              value: "examadmin"
+
+            - name: LISTMONK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lm-admin
+                  key: password
+
+      # Main application
+      containers:
+        - name: listmonk
+          image: yassinebl7/listmonk:v1
+          imagePullPolicy: Always
+          command: ["./listmonk"]
+          args: ["--config", ""]
+
+          ports:
+            - containerPort: 9000
+
+          envFrom:
+            - configMapRef:
+                name: listmonk-config
+
+          env:
+            - name: LISTMONK_db__password
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: password
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: listmonk
+  namespace: listmonk-prod
+spec:
+  type: ClusterIP
+  selector:
+    app: listmonk
+  ports:
+    - name: http
+      port: 9000
+      targetPort: 9000

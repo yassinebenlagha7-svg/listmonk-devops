@@ -1,0 +1,15 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listmonk-staging
+  namespace: listmonk-prod
+spec:
+  secretName: listmonk-staging-tls
+  issuerRef:
+    name: letsencrypt-staging
+    kind: ClusterIssuer
+  dnsNames:
+    - yassinebl.tech
+    - portainer.yassinebl.tech
+    - dbadmin.yassinebl.tech
+    - traefik.yassinebl.tech
