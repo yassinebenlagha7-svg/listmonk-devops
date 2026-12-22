@@ -35,7 +35,7 @@ echo "==> PostgreSQL"
 kubectl apply -f "$M/04-config.yaml" -f "$M/05-postgres.yaml"
 kubectl -n "$NS" rollout status deploy/postgres --timeout=5m
 
-echo "==> listmonk + Adminer"
+echo "==> listmonk + Adminer + Mailpit"
 kubectl apply -f "$M/06-listmonk.yaml" -f "$M/07-adminer.yaml"
 kubectl -n "$NS" rollout status deploy/listmonk --timeout=10m
 kubectl -n "$NS" rollout status deploy/adminer --timeout=5m
@@ -45,10 +45,32 @@ kubectl -n "$NS" rollout status deploy/adminer --timeout=5m
 ROOT_URL=${ROOT_URL:-https://${DOMAIN}}
 echo "==> listmonk root URL -> ${ROOT_URL}"
 changed=$(kubectl -n "$NS" exec -i deploy/postgres -- psql -U postgres -d listmonk -v ON_ERROR_STOP=1 -At -c \
-  "WITH u AS (UPDATE settings SET value = to_jsonb('https://${DOMAIN}'::text), updated_at = now()
-              WHERE key = 'app.root_url' AND value <> to_jsonb('https://${DOMAIN}'::text) RETURNING 1)
+  "WITH u AS (UPDATE settings SET value = to_jsonb('${ROOT_URL}'::text), updated_at = now()
+              WHERE key = 'app.root_url' AND value <> to_jsonb('${ROOT_URL}'::text) RETURNING 1)
    SELECT count(*) FROM u;")
-if [[ $changed == 1 ]]; then
+
+# Outgoing mail goes to Mailpit (14-mailpit.yaml) as long as listmonk still has
+# its stock SMTP placeholders. A real SMTP server set in the UI is left alone.
+echo "==> listmonk SMTP -> Mailpit (only while SMTP is unconfigured)"
+smtp_changed=$(kubectl -n "$NS" exec -i deploy/postgres -- psql -U postgres -d listmonk -v ON_ERROR_STOP=1 -At <<SQL
+WITH s AS (
+  UPDATE settings
+     SET value = jsonb_build_array((value->0) || '{"enabled": true, "host": "mailpit", "port": 1025,
+                 "auth_protocol": "none", "username": "", "password": "", "tls_type": "none",
+                 "tls_skip_verify": false, "hello_hostname": ""}'::jsonb),
+         updated_at = now()
+   WHERE key = 'smtp'
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(value) e
+                      WHERE e->>'host' NOT IN ('smtp.yoursite.com', 'smtp.gmail.com'))
+  RETURNING 1),
+f AS (
+  UPDATE settings SET value = to_jsonb('listmonk <noreply@${DOMAIN}>'::text), updated_at = now()
+   WHERE key = 'app.from_email' AND value::text LIKE '%yoursite.com%'
+  RETURNING 1)
+SELECT (SELECT count(*) FROM s) + (SELECT count(*) FROM f);
+SQL
+)
+if [[ $changed == 1 || $smtp_changed != 0 ]]; then
   kubectl -n "$NS" rollout restart deploy/listmonk >/dev/null
   kubectl -n "$NS" rollout status deploy/listmonk --timeout=5m
 fi
@@ -60,7 +82,9 @@ kubectl apply \
   -f "$M/10-cluster-issuers.yaml" \
   -f "$M/11-certificates.yaml" \
   -f "$M/12-ingress-public.yaml" \
-  -f "$M/13-public-fallback-sslip.yaml"
+  -f "$M/13-public-fallback-sslip.yaml" \
+  -f "$M/14-mailpit.yaml"
+kubectl -n "$NS" rollout status deploy/mailpit --timeout=5m
 
 IP=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
 cat <<EOF
@@ -70,6 +94,7 @@ Done. Load balancer IP: $IP  (every DNS A record must point here)
   https://dbadmin.${DOMAIN}
   https://portainer.${DOMAIN}   (create the admin user within 5 minutes of first start!)
   https://traefik.${DOMAIN}/dashboard/
+  https://mail.${DOMAIN}          (Mailpit inbox: every email listmonk sends)
 Credentials: .secrets/credentials.env
 Certificates are issued once DNS resolves; check with scripts/verify.sh.
 EOF

@@ -8,6 +8,7 @@
 #   listmonk-prod/pg-app              PostgreSQL app user "listmonk"
 #   listmonk-prod/lm-admin            listmonk super-admin "examadmin" (used at install)
 #   listmonk-prod/adminer-basic-auth  basic auth "dbadmin" in front of Adminer
+#   listmonk-prod/mailpit-basic-auth  basic auth "mail" in front of the Mailpit inbox
 #   traefik/traefik-dashboard-auth    basic auth "admin" for the Traefik dashboard
 #
 # Values are written ONLY to .secrets/credentials.env (mode 600, git-ignored).
@@ -33,12 +34,13 @@ for ns in listmonk-prod traefik; do
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 done
 
-PG_ROOT=$(gen); PG_APP=$(gen); LM_ADMIN=$(gen); TRAEFIK_PW=$(gen); ADMINER_PW=$(gen)
+PG_ROOT=$(gen); PG_APP=$(gen); LM_ADMIN=$(gen); TRAEFIK_PW=$(gen); ADMINER_PW=$(gen); MAILPIT_PW=$(gen)
 
 secret listmonk-prod pg-root            password "$PG_ROOT"
 secret listmonk-prod pg-app             password "$PG_APP"
 secret listmonk-prod lm-admin           password "$LM_ADMIN"
 secret listmonk-prod adminer-basic-auth users    "dbadmin:$(printf '%s' "$ADMINER_PW" | bhash)"
+secret listmonk-prod mailpit-basic-auth users    "mail:$(printf '%s' "$MAILPIT_PW" | bhash)"
 secret traefik       traefik-dashboard-auth users "admin:$(printf '%s' "$TRAEFIK_PW" | bhash)"
 
 cat > "$OUT" <<EOF
@@ -59,6 +61,10 @@ POSTGRES_APP_USER=listmonk
 POSTGRES_APP_PASSWORD=$PG_APP
 POSTGRES_SUPERUSER=postgres
 POSTGRES_SUPERUSER_PASSWORD=$PG_ROOT
+
+MAILPIT_URL=https://mail.${DOMAIN}
+MAILPIT_BASIC_AUTH_USER=mail
+MAILPIT_BASIC_AUTH_PASSWORD=$MAILPIT_PW
 EOF
 chmod 600 "$OUT"
 echo "Secrets created. Credentials are in $OUT (not printed)."

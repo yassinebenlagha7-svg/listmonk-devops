@@ -9,11 +9,12 @@ A production-style deployment of [listmonk](https://github.com/knadh/listmonk) v
 | `https://dbadmin.yassinebl.tech` | Adminer → PostgreSQL | basic auth + DB login + rate limit |
 | `https://portainer.yassinebl.tech` | Portainer CE | Portainer login + rate limit |
 | `https://traefik.yassinebl.tech/dashboard/` | Traefik dashboard | basic auth + rate limit |
+| `https://mail.yassinebl.tech` | Mailpit inbox: every email listmonk sends | basic auth + rate limit |
 
 ## Architecture
 
 ```
-   DNS  A @, dbadmin, portainer, traefik  ->  34.116.181.11 (reserved: listmonk-traefik-ip)
+   DNS  A @, dbadmin, portainer, traefik, mail  ->  34.116.181.11 (reserved: listmonk-traefik-ip)
                                    │
                   GCP L4 LoadBalancer (Service type=LoadBalancer)
                                    │
@@ -60,6 +61,7 @@ kubernetes/manifests/                everything in ns listmonk-prod + routing/TL
   11-certificates.yaml               one Certificate per public host
   12-ingress-public.yaml             public IngressRoutes
   13-public-fallback-sslip.yaml      listmonk on <ip>.sslip.io (public DNS service, own certificate)
+  14-mailpit.yaml                    SMTP sink + web inbox, its certificate and route
 kubernetes/traefik/values.yaml       Helm values (LoadBalancer, pinned IP)
 kubernetes/portainer/values.yaml     Helm values
 scripts/                             create-cluster, build-push, create-secrets, deploy,
@@ -81,14 +83,15 @@ git clone https://github.com/knadh/listmonk.git source/listmonk && git -C source
 docker login
 scripts/build-push.sh                # build from source -> push <user>/listmonk:<tag>
 scripts/create-cluster.sh            # GKE cluster + reserved static IP; prints the DNS records
-#   -> add the 4 A records at the registrar
+#   -> add the 5 A records at the registrar
 scripts/deploy.sh                    # Helm charts + manifests, secrets, root URL
 scripts/verify.sh                    # pods, PVCs, certificates, DNS, HTTPS
 ```
 
 After deploying:
 * **Portainer**: open `https://portainer.<domain>` **within 5 minutes** to create the admin user. If you miss the window, run `kubectl -n portainer rollout restart deploy/portainer`.
-* **listmonk**: log in as `examadmin` (the password is in `.secrets/credentials.env`). `deploy.sh` sets *Settings → General → Root URL* to `https://<domain>`. To send email, configure *Settings → SMTP*, which still holds placeholder values.
+* **listmonk**: log in as `examadmin` (the password is in `.secrets/credentials.env`). `deploy.sh` sets *Settings → General → Root URL* to `https://<domain>`. Outgoing email goes to Mailpit (see below) until a real server is set in *Settings → SMTP*.
+* **Mailpit**: `deploy.sh` points listmonk's SMTP at `mailpit:1025` and sets the sender to `noreply@<domain>`, but only while listmonk still has its stock placeholder SMTP servers. Every email listmonk sends (campaigns, test messages, opt-in confirmations) shows up at `https://mail.<domain>` instead of being delivered. To deliver real email, enter a provider in *Settings → SMTP*; later deploys leave it alone.
 * **Adminer**: pass the basic-auth prompt first, then log in with server `postgres`, user `listmonk` and database `listmonk`.
 
 Local access without DNS: run `kubectl -n traefik port-forward deploy/traefik 8080:8080`, then open `http://listmonk.localhost:8080`, `http://dbadmin.localhost:8080`, `http://portainer.localhost:8080` and `http://traefik.localhost:8080/dashboard/`.

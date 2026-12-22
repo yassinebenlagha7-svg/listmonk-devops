@@ -31,10 +31,11 @@ cat <<EOF
 Cluster ready. Static IP: $IP
 
 1. Make sure service.spec.loadBalancerIP in kubernetes/traefik/values.yaml is $IP.
-2. Create these DNS records at your registrar (all four are required):
+2. Create these DNS records at your registrar (all five are required; leave the host name empty for @):
      A   @           $IP
      A   dbadmin     $IP
      A   portainer   $IP
      A   traefik     $IP
+     A   mail        $IP
 3. Run scripts/deploy.sh
 EOF

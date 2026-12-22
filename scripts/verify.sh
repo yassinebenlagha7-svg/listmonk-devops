@@ -16,7 +16,7 @@ echo "== Load balancer IP: ${IP:-NONE}"
 
 echo "== DNS (8.8.8.8) + HTTPS"
 fail=0
-for host in "$DOMAIN" "dbadmin.$DOMAIN" "portainer.$DOMAIN" "traefik.$DOMAIN"; do
+for host in "$DOMAIN" "dbadmin.$DOMAIN" "portainer.$DOMAIN" "traefik.$DOMAIN" "mail.$DOMAIN"; do
   dns=$(dig +short A "$host" @8.8.8.8 | tail -1)
   path=/; [[ $host == traefik.* ]] && path=/dashboard/
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$host$path")

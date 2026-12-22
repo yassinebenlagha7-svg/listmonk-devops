@@ -6,6 +6,7 @@
 #   - Listmonk admin user "examadmin"        -> users table (bcrypt) + Secret listmonk-prod/lm-admin
 #   - Traefik dashboard basic auth "admin"   -> Secret traefik/traefik-dashboard-auth
 #   - Adminer basic auth "dbadmin"           -> Secret listmonk-prod/adminer-basic-auth
+#   - Mailpit basic auth "mail"              -> Secret listmonk-prod/mailpit-basic-auth
 #
 # New values are written ONLY to .secrets/credentials.env (mode 600, git-ignored).
 # Nothing is printed. Data is preserved: passwords are changed with ALTER ROLE /
@@ -28,7 +29,7 @@ secret() { # ns name key value
   kubectl -n "$1" create secret generic "$2" --from-literal="$3=$4" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 }
 
-PG_ROOT=$(gen); PG_APP=$(gen); LM_ADMIN=$(gen); TRAEFIK_PW=$(gen); ADMINER_PW=$(gen)
+PG_ROOT=$(gen); PG_APP=$(gen); LM_ADMIN=$(gen); TRAEFIK_PW=$(gen); ADMINER_PW=$(gen); MAILPIT_PW=$(gen)
 
 echo "==> PostgreSQL roles"
 printf "ALTER ROLE postgres PASSWORD '%s';\nALTER ROLE listmonk PASSWORD '%s';\n" "$PG_ROOT" "$PG_APP" | psql_admin -d postgres
@@ -47,6 +48,7 @@ kubectl -n listmonk-prod rollout status deployment/listmonk --timeout=5m
 echo "==> Basic-auth Secrets"
 secret traefik       traefik-dashboard-auth users "admin:$(printf '%s' "$TRAEFIK_PW" | bhash)"
 secret listmonk-prod adminer-basic-auth     users "dbadmin:$(printf '%s' "$ADMINER_PW" | bhash)"
+secret listmonk-prod mailpit-basic-auth     users "mail:$(printf '%s' "$MAILPIT_PW" | bhash)"
 
 cat > "$OUT" <<EOF
 # Generated $(date -Is) by scripts/rotate-credentials.sh. Keep private.
@@ -66,6 +68,10 @@ POSTGRES_APP_USER=listmonk
 POSTGRES_APP_PASSWORD=$PG_APP
 POSTGRES_SUPERUSER=postgres
 POSTGRES_SUPERUSER_PASSWORD=$PG_ROOT
+
+MAILPIT_URL=https://mail.yassinebl.tech
+MAILPIT_BASIC_AUTH_USER=mail
+MAILPIT_BASIC_AUTH_PASSWORD=$MAILPIT_PW
 EOF
 chmod 600 "$OUT"
 echo "Done. New credentials are in $OUT (not printed)."

@@ -1,0 +1,150 @@
+# Mailpit: an SMTP server that keeps every message in a web inbox instead of
+# delivering it. listmonk sends through it (host mailpit, port 1025, no TLS,
+# no auth; set by scripts/deploy.sh), so campaigns can be sent and inspected
+# without a real mail provider. Messages live in an emptyDir and are lost when
+# the pod restarts.
+#
+# Inbox: https://mail.yassinebl.tech, behind basic auth "mail"
+# (Secret listmonk-prod/mailpit-basic-auth, created by the credential scripts).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  namespace: listmonk-prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mailpit
+  template:
+    metadata:
+      labels:
+        app: mailpit
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.35.1
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          env:
+            - name: MP_DATABASE
+              value: /data/mailpit.db
+            - name: MP_MAX_MESSAGES
+              value: "1000"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  namespace: listmonk-prod
+spec:
+  type: ClusterIP
+  selector:
+    app: mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: http
+      port: 8025
+      targetPort: http
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: mailpit-auth
+  namespace: listmonk-prod
+spec:
+  basicAuth:
+    secret: mailpit-basic-auth
+    removeHeader: true
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mailpit-tls
+  namespace: listmonk-prod
+spec:
+  secretName: mailpit-tls
+  dnsNames:
+    - mail.yassinebl.tech
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: mailpit-http-redirect
+  namespace: listmonk-prod
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`mail.yassinebl.tech`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: noop@internal
+          kind: TraefikService
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: mailpit-public
+  namespace: listmonk-prod
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`mail.yassinebl.tech`)
+      kind: Rule
+      middlewares:
+        - name: admin-ratelimit
+        - name: mailpit-auth
+        - name: security-headers
+      services:
+        - name: mailpit
+          port: 8025
+  tls:
+    secretName: mailpit-tls

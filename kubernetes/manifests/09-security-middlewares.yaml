@@ -6,6 +6,7 @@
 # by scripts/rotate-credentials.sh:
 #   traefik/traefik-dashboard-auth   -> Traefik dashboard
 #   listmonk-prod/adminer-basic-auth -> Adminer (second layer before DB login)
+#   listmonk-prod/mailpit-basic-auth -> Mailpit inbox (14-mailpit.yaml)
 
 # ---------- listmonk-prod ----------
 apiVersion: traefik.io/v1alpha1
