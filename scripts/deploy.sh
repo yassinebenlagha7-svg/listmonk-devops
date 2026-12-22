@@ -40,7 +40,10 @@ kubectl apply -f "$M/06-listmonk.yaml" -f "$M/07-adminer.yaml"
 kubectl -n "$NS" rollout status deploy/listmonk --timeout=10m
 kubectl -n "$NS" rollout status deploy/adminer --timeout=5m
 
-echo "==> listmonk root URL -> https://${DOMAIN}"
+# ROOT_URL overrides the public base URL, e.g. while the domain has no DNS yet:
+#   ROOT_URL=https://listmonk.34-116-181-11.sslip.io scripts/deploy.sh
+ROOT_URL=${ROOT_URL:-https://${DOMAIN}}
+echo "==> listmonk root URL -> ${ROOT_URL}"
 changed=$(kubectl -n "$NS" exec -i deploy/postgres -- psql -U postgres -d listmonk -v ON_ERROR_STOP=1 -At -c \
   "WITH u AS (UPDATE settings SET value = to_jsonb('https://${DOMAIN}'::text), updated_at = now()
               WHERE key = 'app.root_url' AND value <> to_jsonb('https://${DOMAIN}'::text) RETURNING 1)
@@ -56,7 +59,8 @@ kubectl apply \
   -f "$M/09-security-middlewares.yaml" \
   -f "$M/10-cluster-issuers.yaml" \
   -f "$M/11-certificates.yaml" \
-  -f "$M/12-ingress-public.yaml"
+  -f "$M/12-ingress-public.yaml" \
+  -f "$M/13-public-fallback-sslip.yaml"
 
 IP=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
 cat <<EOF

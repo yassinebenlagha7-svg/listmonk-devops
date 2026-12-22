@@ -1,0 +1,52 @@
+# Public fallback hostname that needs no DNS records of our own:
+# sslip.io resolves listmonk.34-116-181-11.sslip.io to 34.116.181.11 (the
+# Traefik LoadBalancer). It keeps listmonk reachable over real HTTPS while
+# the yassinebl.tech apex record is missing, and can stay as a backup URL.
+# Remove this file's objects (kubectl delete -f) if you don't want it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listmonk-sslip-tls
+  namespace: listmonk-prod
+spec:
+  secretName: listmonk-sslip-tls
+  dnsNames:
+    - listmonk.34-116-181-11.sslip.io
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: listmonk-sslip-http-redirect
+  namespace: listmonk-prod
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`listmonk.34-116-181-11.sslip.io`)
+      kind: Rule
+      priority: 1          # cert-manager's /.well-known/acme-challenge/ route wins
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: noop@internal
+          kind: TraefikService
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: listmonk-sslip-public
+  namespace: listmonk-prod
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`listmonk.34-116-181-11.sslip.io`)
+      kind: Rule
+      middlewares:
+        - name: security-headers
+      services:
+        - name: listmonk
+          port: 9000
+  tls:
+    secretName: listmonk-sslip-tls
