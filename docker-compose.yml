@@ -1,0 +1,58 @@
+# Local rehearsal only. The GKE deployment lives in kubernetes/.
+name: listmonk-lab
+services:
+  postgres:
+    image: postgres:17.12-alpine3.24
+    environment:
+      POSTGRES_USER: listmonk
+      POSTGRES_DB: listmonk
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?Generate .env.lab first}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "listmonk", "-d", "listmonk"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  listmonk:
+    image: ${LAB_IMAGE:-yassinebl7/listmonk:v1}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LISTMONK_app__address: "0.0.0.0:9000"
+      LISTMONK_db__host: postgres
+      LISTMONK_db__port: "5432"
+      LISTMONK_db__user: listmonk
+      LISTMONK_db__password: ${LAB_DB_PASSWORD:?Generate .env.lab first}
+      LISTMONK_db__database: listmonk
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_ADMIN_USER: labadmin
+      LISTMONK_ADMIN_PASSWORD: ${LAB_ADMIN_PASSWORD:?Generate .env.lab first}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        ./listmonk --install --idempotent --yes --config ""
+        ./listmonk --upgrade --yes --config ""
+        exec ./listmonk --config ""
+    volumes:
+      - uploads:/listmonk/uploads
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  adminer:
+    image: adminer:6.3.2-standalone
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "127.0.0.1:18080:8080"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  database: {}
+  uploads: {}

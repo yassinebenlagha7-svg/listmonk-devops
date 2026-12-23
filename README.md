@@ -1,6 +1,45 @@
-# listmonk on Kubernetes (GKE + Traefik + cert-manager)
+# Listmonk on Google Kubernetes Engine
 
-A production-style deployment of [listmonk](https://github.com/knadh/listmonk) v6.2.0, a self-hosted newsletter and mailing-list manager, on Google Kubernetes Engine. The listmonk image is built from source.
+[![CI](https://github.com/yassinebenlagha7-svg/listmonk-devops/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/yassinebenlagha7-svg/listmonk-devops/actions/workflows/lint.yml)
+[![Listmonk v6.2.0](https://img.shields.io/badge/Listmonk-v6.2.0-2355aa)](docs/source-version.txt)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-GKE-326CE5)](kubernetes/README.md)
+
+Build [Listmonk](https://github.com/knadh/listmonk) from source, deploy it on Kubernetes and trace a test newsletter from the admin panel to a Mailpit inbox. PostgreSQL stores subscribers and campaigns. Traefik routes HTTPS requests to the application and management tools.
+
+**[Start the workshop](stages/README.md) · [Rehearse locally](stages/01-local.md) · [Kubernetes guide](kubernetes/README.md) · [Command sheet](kubernetes/cheatsheet.md) · [Live demo](game-day/README.md)**
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A["Browser"] --> B["Google Cloud load balancer"]
+  B --> T["Traefik · ports 80 and 443"]
+  C["cert-manager"] -.->|TLS certificates| T
+  T -->|apex| L["Listmonk · 9000"]
+  T -->|dbadmin| D["Adminer · 8080"]
+  T -->|portainer| P["Portainer CE"]
+  T -->|traefik| R["Dashboard"]
+  T -->|mail| M["Mailpit inbox · 8025"]
+  L -->|SMTP · 1025| M
+  D --> DB[("PostgreSQL · 5432")]
+  L --> DB
+  DB --> V[("Database · 5 GiB")]
+  L --> U[("Uploads · 2 GiB")]
+```
+
+## Choose a starting point
+
+| Goal | Start here | Expected result |
+|---|---|---|
+| Inspect the deployment offline | `make test` with Python 3 and PyYAML | [Eight tests](tests/test_stack.py) check the relationship between manifests and local settings. |
+| Run without GKE | `make lab` with Docker Compose v2, Python 3 and Make | Open [Listmonk locally](http://127.0.0.1:9000/admin). Follow the [SMTP setup](stages/01-local.md). |
+| Build a custom image | [Docker walkthrough](stages/02-image.md) | The same build runs schema migrations and the application. |
+| Deploy from scratch | [GKE setup](kubernetes/stages/01-cluster.md) | Configure your own cluster, IP, image and domain before deploying. |
+| Present an existing cluster | [Five-minute demo](game-day/README.md) | Show routing, storage and captured mail without redeploying. |
+
+## Configured endpoints
+
+These addresses describe the checked-in configuration. Use `make verify` with the appropriate cluster context and private `.env` to check availability.
 
 | URL | Service | Protection |
 |---|---|---|
@@ -11,27 +50,7 @@ A production-style deployment of [listmonk](https://github.com/knadh/listmonk) v
 | `https://traefik.yassinebl.tech/dashboard/` | Traefik dashboard | basic auth + rate limit |
 | `https://mail.yassinebl.tech` | Mailpit inbox: every email listmonk sends | basic auth + rate limit |
 
-## Architecture
-
-```
-   DNS  A @, dbadmin, portainer, traefik, mail  ->  34.116.181.11 (reserved: listmonk-traefik-ip)
-                                   │
-                  GCP L4 LoadBalancer (Service type=LoadBalancer)
-                                   │
-    ┌───────────────────── Traefik v3 (ns traefik) ─────────────────────┐
-    │ :80  web       -> 301 to https (cert-manager ACME solver wins)    │
-    │ :443 websecure -> IngressRoutes + security headers, TLS secrets   │
-    └──────┬─────────────────┬────────────────────┬─────────────────┬───┘
-           ▼                 ▼                    ▼                 ▼
-      listmonk svc       adminer svc        portainer svc      api@internal
-           │                 │            (ns portainer)       (dashboard)
-           └──────┬──────────┘
-                  ▼                       ns listmonk-prod
-       postgres (Deployment, 5Gi PD)      listmonk uploads: 2Gi PD
-
-   cert-manager (ns cert-manager): ClusterIssuers letsencrypt-prod / -staging,
-   HTTP-01 through Traefik, one Certificate per host, auto-renewed.
-```
+## Stack details
 
 * **Cluster**: regional GKE Standard in `europe-central2`, 1 × e2-medium per zone (3 nodes), release channel Regular.
 * **listmonk**: image `yassinebl7/listmonk:v1` (`docker/Dockerfile`). An init container runs `--install --idempotent` and then `--upgrade`. Config comes from env vars (ConfigMap `listmonk-config` plus Secrets). Readiness and liveness probes use `/health`. Media uploads are stored on the PVC `listmonk-uploads`.
@@ -43,11 +62,17 @@ A production-style deployment of [listmonk](https://github.com/knadh/listmonk) v
 
 ## Continuous integration
 
-`.github/workflows/lint.yml` runs on every push and pull request: `shellcheck` on `scripts/`, `yamllint` on `kubernetes/`, and `kubeconform` (strict, with CRD schemas for Traefik and cert-manager) on `kubernetes/manifests/`. Run the same checks locally with `scripts/lint.sh`.
+`.github/workflows/lint.yml` runs on every push and pull request: `shellcheck` on `scripts/`, `yamllint` on `kubernetes/`, and `kubeconform` (strict, with CRD schemas for Traefik and cert-manager) on `kubernetes/manifests/`. The final step runs the offline Python tests with PyYAML. Run the same checks locally with `make lint`.
 
 ## Repository layout
 
 ```
+Makefile                             local lab, tests and verification
+docker-compose.yml                   loopback-only development stack
+stages/                              local setup and image build
+kubernetes/stages/                   GKE deployment walkthrough
+game-day/                            live demo and practice questions
+tests/                               offline manifest checks
 docker/Dockerfile                    multi-stage: node (UI) -> go + stuffbin -> alpine
 kubernetes/manifests/                everything in ns listmonk-prod + routing/TLS, applied in order
   00-namespace.yaml
@@ -70,20 +95,23 @@ scripts/                             create-cluster, build-push, create-secrets,
 source/listmonk/                     upstream source (git-ignored, see docs/source-version.txt)
 ```
 
-The domain `yassinebl.tech` and the IP `34.116.181.11` are written directly into `11-certificates.yaml`, `12-ingress-public.yaml` and `kubernetes/traefik/values.yaml`. To use another domain or IP, change them there and in `.env`.
+The configured addresses and image references appear in multiple manifests. Follow the [configuration checklist](kubernetes/stages/01-cluster.md) when changing the domain, IP or Docker Hub account.
 
 ## Deploying from scratch
 
-Prerequisites: `gcloud`, `kubectl`, `helm`, `dig`, Docker, `python3-bcrypt`, a Docker Hub account and a domain.
+Prerequisites include Make, PyYAML, OpenSSL, curl, the GKE auth plugin, `gcloud`, `kubectl`, `helm`, `dig`, Docker, `python3-bcrypt`, a Docker Hub account and a domain.
 
 ```bash
-cp .env.example .env                 # project, region, domain, Docker Hub user
+cp -n .env.example .env                 # project, region, domain, Docker Hub user
 git clone https://github.com/knadh/listmonk.git source/listmonk && git -C source/listmonk checkout v6.2.0
 
 docker login
 scripts/build-push.sh                # build from source -> push <user>/listmonk:<tag>
 scripts/create-cluster.sh            # GKE cluster + reserved static IP; prints the DNS records
-#   -> add the 5 A records at the registrar
+# Pause here. Set the five DNS records, IP, hosts and both image references.
+# Follow kubernetes/stages/01-cluster.md before continuing.
+kubectl config current-context
+make test
 scripts/deploy.sh                    # Helm charts + manifests, secrets, root URL
 scripts/verify.sh                    # pods, PVCs, certificates, DNS, HTTPS
 ```
@@ -101,10 +129,10 @@ Local access without DNS: run `kubectl -n traefik port-forward deploy/traefik 80
 | Task | Command |
 |---|---|
 | Health check | `scripts/verify.sh` |
-| Rotate all passwords (data kept) | `scripts/rotate-credentials.sh --force` |
-| Back up the database | `kubectl -n listmonk-prod exec deploy/postgres -- pg_dump -U postgres -Fc listmonk > backups/listmonk.dump` |
+| Rotate generated credentials after backup | `scripts/rotate-credentials.sh --force` |
+| Back up the database | `mkdir -p backups && kubectl -n listmonk-prod exec deploy/postgres -- pg_dump -U postgres -Fc listmonk > "backups/listmonk-$(date +%Y%m%d-%H%M%S).dump"` |
 | Certificate status | `kubectl get certificate -A` |
-| A certificate is stuck after a DNS fix | `kubectl -n <ns> delete challenge --all` (cert-manager retries immediately) |
+| A certificate is stuck after a DNS fix | Inspect `kubectl get challenge -A` and the affected Certificate events |
 
 `backups/`, `.secrets/` and `.env` are git-ignored.
 
@@ -120,7 +148,7 @@ listmonk builds every public link (emails, unsubscribe, subscription forms) from
 
 ## Cost and cleanup
 
-Three e2-medium nodes, about 8 GiB of persistent disk and one static IP. A regional cluster's management fee is not covered by the GKE free tier, which covers one zonal cluster. Delete everything when you're done:
+The cluster, disks, load balancer and reserved address can incur charges. Before cleanup, back up PostgreSQL and uploads separately and confirm the project, region and cluster. The teardown script deletes the cluster and reserved address after confirmation. Review remaining disks and DNS records separately.
 
 ```bash
 scripts/teardown.sh
