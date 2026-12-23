@@ -1,0 +1,30 @@
+replicaCount: 1
+
+enterpriseEdition:
+  enabled: false
+
+localMgmt: true
+
+service:
+  type: ClusterIP
+  httpPort: 9000
+  httpsPort: 9443
+
+tls:
+  force: false
+
+ingress:
+  enabled: false
+
+persistence:
+  enabled: true
+  storageClass: standard-rwo
+  size: 1Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

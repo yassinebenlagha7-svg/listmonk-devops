@@ -1,0 +1,55 @@
+# Listmonk and Adminer
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: listmonk-routes-local
+  namespace: listmonk-prod
+spec:
+  entryPoints:
+    - traefik
+  routes:
+    - match: Host(`listmonk.localhost`)
+      kind: Rule
+      services:
+        - name: listmonk
+          port: 9000
+
+    - match: Host(`dbadmin.localhost`)
+      kind: Rule
+      services:
+        - name: adminer
+          port: 8080
+
+---
+# Portainer
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: portainer-route-local
+  namespace: portainer
+spec:
+  entryPoints:
+    - traefik
+  routes:
+    - match: Host(`portainer.localhost`)
+      kind: Rule
+      services:
+        - name: portainer
+          port: 9000
+
+---
+# Traefik Dashboard
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-dashboard-local
+  namespace: traefik
+spec:
+  entryPoints:
+    - traefik
+  routes:
+    - match: Host(`traefik.localhost`) && (PathPrefix(`/dashboard`) || PathPrefix(`/api`)) && (ClientIP(`127.0.0.1`) || ClientIP(`::1`))
+      kind: Rule
+      services:
+        - name: api@internal
+          kind: TraefikService

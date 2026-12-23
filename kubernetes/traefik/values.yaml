@@ -1,0 +1,35 @@
+deployment:
+  replicas: 1
+
+service:
+  spec:
+    type: LoadBalancer
+    # Reserved regional static IP (gcloud compute addresses: listmonk-traefik-ip).
+    # All DNS A records point here; pinning it keeps the IP across reinstalls.
+    loadBalancerIP: 34.116.181.11
+
+ingressClass:
+  enabled: true
+  isDefaultClass: false
+  name: traefik
+
+providers:
+  kubernetesIngress:
+    enabled: true
+    ingressClass: traefik
+  kubernetesCRD:
+    enabled: true
+
+api:
+  dashboard: true
+  insecure: false
+
+ingressRoute:
+  dashboard:
+    enabled: false
+
+log:
+  level: INFO
+
+accessLog:
+  enabled: true
