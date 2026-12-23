@@ -1,4 +1,6 @@
-# 4 · Follow a request into the database
+# Follow a request into the database
+
+[06 · Deploy](../../stages/06-deploy.md) · [07 · Storage](../../stages/07-postgresql.md) · [08 · Listmonk](../../stages/08-listmonk.md)
 
 Run `scripts/deploy.sh` only after [preparing GKE](01-cluster.md) and checking the current context. On a new deployment initialize Portainer promptly when its route comes online. Store the generated credentials privately.
 

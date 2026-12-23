@@ -1,4 +1,6 @@
-# 3 · Prepare GKE and DNS
+# Prepare GKE and DNS
+
+[04 · GKE](../../stages/04-gke.md) · [05 · DNS](../../stages/05-dns.md) · [06 · Deploy](../../stages/06-deploy.md)
 
 For an existing cluster start with `kubectl config current-context` and `kubectl get nodes`. For a fresh project, configure a billing-enabled Google Cloud project, gcloud, the GKE authentication plugin, kubectl, Helm, OpenSSL, Python 3 with bcrypt, curl and dig.
 

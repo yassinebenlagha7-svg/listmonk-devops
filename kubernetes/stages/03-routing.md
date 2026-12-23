@@ -1,4 +1,6 @@
-# 5 · Trace HTTPS from a browser
+# Trace HTTPS from a browser
+
+[09 · Traefik and TLS](../../stages/09-traefik-tls.md) · [10 · Adminer](../../stages/10-adminer.md) · [15 · Troubleshooting](../../stages/15-troubleshooting.md)
 
 For `https://dbadmin.yassinebl.tech`, DNS supplies the same address as the main site. Traefik reads the requested hostname and selects the Adminer route. Its middleware limits requests and requires basic authentication. Adminer then asks for a separate PostgreSQL login.
 

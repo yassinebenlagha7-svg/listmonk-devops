@@ -1,5 +1,7 @@
 # Kubernetes lab
 
+[All 16 stages](../stages/README.md) · [Deploy](../stages/06-deploy.md) · [Verify](../stages/13-verification.md)
+
 [Cluster and DNS](stages/01-cluster.md) · [Workloads and storage](stages/02-workloads.md) · [Routing and TLS](stages/03-routing.md) · [Command sheet](cheatsheet.md)
 
 | Namespace | Responsibilities | Source |

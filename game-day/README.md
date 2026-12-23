@@ -1,5 +1,7 @@
 # Five-minute live demo
 
+[All stages](../stages/README.md) · [Demo with terminal commands](../stages/14-live-demo.md) · [Recovery during the demo](../stages/15-troubleshooting.md)
+
 Before sharing the screen, sign in privately, open a demo-only workspace and hide real subscriber data. Check that the only enabled SMTP server is Mailpit on port 1025 before sending anything. If the project uses an external mail provider, skip sending and use the [local lab](../stages/01-local.md) for that part.
 
 | Time | Show | Explain |

@@ -6,16 +6,24 @@
 
 A university club saves a mailing list, drafts a newsletter and checks a test email. Follow that example from the [Listmonk source](https://github.com/knadh/listmonk) to a custom Docker image, a running GKE workload and persistent PostgreSQL storage.
 
-**[Start the guided demonstration →](docs/walkthrough.md)**
+**[Open all 16 stages →](stages/README.md)** · **[Start the live demo →](stages/14-live-demo.md)** · [Detailed walkthrough](docs/walkthrough.md)
 
 | Time available | Open | What you will see |
 |---|---|---|
 | 2 minutes | [Build](docs/walkthrough.md#2-image-build) · [Running Pods](docs/walkthrough.md#5-running-pods) · [Live database](docs/walkthrough.md#7-live-database) | Connect the source code, image tag and saved record. |
 | 5 minutes | [Live demo](game-day/README.md) | Show the existing cluster, routes and test inbox. |
 | 9 minutes | [Complete walkthrough](docs/walkthrough.md) | Follow ten steps with source links, terminal checks and practice questions. |
-| Full setup | [Workshop](stages/README.md) · [Kubernetes guide](kubernetes/README.md) | Rehearse locally, build from source and deploy to GKE. |
+| Full setup | [16-stage workshop](stages/README.md) · [Kubernetes guide](kubernetes/README.md) | Rehearse locally, build from source and deploy to GKE. |
 
 [Read-only commands](kubernetes/cheatsheet.md) · [If a check fails](docs/walkthrough.md#if-a-check-fails) · [Local rehearsal](stages/01-local.md)
+
+## Workshop by topic
+
+[01 Local lab](stages/01-local.md) · [02 Build](stages/02-image.md) · [03 Docker Hub](stages/03-docker-hub.md) · [04 GKE](stages/04-gke.md) · [05 DNS](stages/05-dns.md) · [06 Deploy](stages/06-deploy.md)
+
+[07 PostgreSQL](stages/07-postgresql.md) · [08 Listmonk](stages/08-listmonk.md) · [09 Traefik and TLS](stages/09-traefik-tls.md) · [10 Adminer](stages/10-adminer.md) · [11 Portainer](stages/11-portainer.md) · [12 Mailpit](stages/12-mailpit.md)
+
+[13 Verification](stages/13-verification.md) · [14 Live demo](stages/14-live-demo.md) · [15 Troubleshooting](stages/15-troubleshooting.md) · [16 Recovery](stages/16-recovery.md)
 
 ## Architecture
 
@@ -43,7 +51,7 @@ flowchart TD
 | Inspect the deployment offline | `make test` with Python 3 and PyYAML | [Eight tests](tests/test_stack.py) check the relationship between manifests and local settings. |
 | Run without GKE | `make lab` with Docker Compose v2, Python 3 and Make | Open [Listmonk locally](http://127.0.0.1:9000/admin). Follow the [SMTP setup](stages/01-local.md). |
 | Build a custom image | [Docker walkthrough](stages/02-image.md) | The same build runs schema migrations and the application. |
-| Deploy from scratch | [GKE setup](kubernetes/stages/01-cluster.md) | Configure your own cluster, IP, image and domain before deploying. |
+| Deploy from scratch | [Prepare GKE](stages/04-gke.md) | Configure your own cluster, IP, image and domain before deploying. |
 | Present an existing cluster | [Five-minute demo](game-day/README.md) | Show routing, storage and captured mail without redeploying. |
 
 ## Configured endpoints
@@ -78,8 +86,8 @@ These addresses describe the checked-in configuration. Use `make verify` with th
 ```
 Makefile                             local lab, tests and verification
 docker-compose.yml                   loopback-only development stack
-stages/                              local setup and image build
-kubernetes/stages/                   GKE deployment walkthrough
+stages/                              16 lessons from the local lab to recovery
+kubernetes/stages/                   focused Kubernetes reference guides
 docs/walkthrough.md                  guided demonstration and practice questions
 game-day/                            five-minute live demo
 tests/                               offline manifest checks
